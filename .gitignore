@@ -51,6 +51,8 @@ storage.rules
 
 # Build & tool caches
 .firebase/
+firebase-debug.log
+*-debug.log
 .venv/
 __pycache__/
 *.pyc
