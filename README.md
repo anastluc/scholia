@@ -8,10 +8,9 @@
 
 ## Distinct Design & Reading Experience
 
-- **Archival Parchment & Botanical Pine** light theme + **Midnight Study & Copper** dark theme (`Fraunces` + `Plus Jakarta Sans` + `JetBrains Mono`).
-- **Editorial Spread Layout**: Swipeable 5-card monograph deck paired side-by-side with a bibliographic dossier panel (or toggle to single-column **Compact Deck** or full-screen **Focus** reader mode).
-- **Bottom Chapter Bar**: Click or swipe directly across `01 Cover`, `02 Shift`, `03 Method`, `04 Context`, and `05 Brief`.
-- **Full Research Workbench**: One-click local PDF reading, BibTeX copy, slide-anchored marginalia notes, reading folders, endorsements, 3-state discipline boost/mute, FTS5 instant search, and keyboard shortcuts (`J`/`K`, `H`/`L`, `S`, `O`, `?`).
+- **Crisp Cool-Neutral Light & Midnight Graphite Dark Themes** (`Space Grotesk` + `Inter` + `JetBrains Mono`) with electric cobalt accents (`#2563EB`).
+- **Social Scroll Feed Experience**: Vertical infinite-scroll paper stream (inspired by X / Bluesky / social feeds without copying Instagram or InstaXiv): global top search bar, author + `@venue` header with one-click PDF badge, title/summary + `#Topic` hashtags **above** the swipeable 5-card visual deck, interactive bottom chapter pills (`1 Cover` · `2 Shift` · `3 Method` · `4 Limits` · `5 Takeaways`), and a crisp inline-count social action bar (`Like`, `Notes`, `Cite`, `Share`, `Bookmark`).
+- **Full-Screen Reels Mode + Discover Grid + Bookmarks**: Swipe through papers full-screen, search with SQLite FTS5, organize collections, copy BibTeX in one click, and use keyboard shortcuts (`J`/`K`, `H`/`L`, `S`, `O`, `?`).
 
 ---
 

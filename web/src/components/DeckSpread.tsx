@@ -7,11 +7,12 @@ import {
   Copy,
   FileText,
   FolderPlus,
-  MessageSquareText,
+  Heart,
+  MessageCircle,
   MoreHorizontal,
+  Quote,
   Share2,
   Sparkles,
-  ThumbsUp,
   Upload,
 } from 'lucide-react';
 import { AppDataMode, Paper, PaperSlide } from '../types';
@@ -24,7 +25,6 @@ interface DeckSpreadProps {
   isSaved: boolean;
   isFocused?: boolean;
   focusMode?: boolean;
-  compactMode?: boolean;
   activeSlideOverride?: number;
   onSlideChange?: (paperId: string, slideIndex: number) => void;
   onToggleLike: (paper: Paper) => void;
@@ -37,29 +37,29 @@ interface DeckSpreadProps {
   onOpenCollections: (paper: Paper) => void;
 }
 
-function formatDate(iso: string): string {
+function formatRelativeOrDate(iso: string): string {
   if (!iso) return 'Recent';
   const d = new Date(iso + 'T12:00:00');
   if (Number.isNaN(d.getTime())) return iso;
-  return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 }
 
-function slideTabLabel(slide: PaperSlide, idx: number): string {
+function slideLabel(slide: PaperSlide, idx: number): string {
   switch (slide.type) {
     case 'cover':
       return 'Cover';
     case 'before_after':
       return 'Shift';
     case 'results':
-      return 'Data';
+      return 'Results';
     case 'steps':
       return 'Method';
     case 'caveat':
-      return 'Context';
+      return 'Limits';
     case 'takeaways':
-      return 'Brief';
+      return 'Takeaways';
     default:
-      return `Card ${idx + 1}`;
+      return `Slide ${idx + 1}`;
   }
 }
 
@@ -70,7 +70,6 @@ export const DeckSpread: React.FC<DeckSpreadProps> = ({
   isSaved,
   isFocused = false,
   focusMode = false,
-  compactMode = false,
   activeSlideOverride,
   onSlideChange,
   onToggleLike,
@@ -125,58 +124,60 @@ export const DeckSpread: React.FC<DeckSpreadProps> = ({
     }
   };
 
+  // Force crisp cool neutral paper ground inside slides (overrides any warm/yellow tint)
   const paletteStyle = {
     '--deep': paper.palette.deep,
     '--haze': paper.palette.haze,
-    '--paper': paper.palette.paper,
-    '--ink': paper.palette.ink,
+    '--paper': '#F8FAFC',
+    '--ink': '#0F172A',
     '--glow': paper.palette.glow,
     '--mark': paper.palette.mark,
   } as React.CSSProperties;
 
   const bestPdfHref =
     paper.localPdfUrl || paper.storagePdfUrl || paper.pdfUrl || paper.articleUrl || paper.scholarUrl;
-  const hasArchivedPdf = Boolean(paper.localPdfUrl || paper.hasLocalPdf || paper.hasStoragePdf);
-  const pdfButtonLabel = paper.localPdfUrl
-    ? 'Open local PDF'
+  const hasDirectPdf = Boolean(paper.localPdfUrl || paper.hasLocalPdf || paper.hasStoragePdf || paper.pdfUrl);
+  const pdfLabel = paper.localPdfUrl
+    ? 'Local PDF'
     : paper.hasStoragePdf
-      ? 'Read archived PDF'
+      ? 'Stored PDF'
       : paper.pdfUrl
-        ? 'Open access PDF'
-        : 'Open paper';
+        ? 'PDF'
+        : 'Paper';
 
   const paperIdLabel = paper.arxivId
     ? `arXiv:${paper.arxivId}`
     : paper.doi
       ? `DOI:${paper.doi.slice(0, 20)}`
-      : `FOLIO #${paper.paperId}`;
+      : `#${paper.paperId}`;
 
-  const renderDeckViewport = () => (
+  const renderCarousel = () => (
     <div className="deck-stage" style={paletteStyle}>
       <div className="deck-viewport">
-        {/* Corner catalog register ticks */}
-        <span className="deck-tick tl" aria-hidden="true" />
-        <span className="deck-tick tr" aria-hidden="true" />
+        {/* Slide Index Pill (top-right, clean social media badge) */}
+        <div className="deck-counter-pill" aria-hidden="true">
+          {slideIdx + 1} / {totalSlides}
+        </div>
 
-        {/* Desktop floating prev/next arrows */}
+        {/* Floating Prev / Next Arrows */}
         {slideIdx > 0 && (
           <button
             type="button"
             className="deck-nav-btn prev"
-            aria-label="Previous briefing card"
+            aria-label="Previous slide"
             onClick={() => goToSlide(slideIdx - 1)}
           >
-            <ChevronLeft size={17} />
+            <ChevronLeft size={18} />
           </button>
         )}
         {slideIdx < totalSlides - 1 && (
           <button
             type="button"
             className="deck-nav-btn next"
-            aria-label="Next briefing card"
+            aria-label="Next slide"
             onClick={() => goToSlide(slideIdx + 1)}
           >
-            <ChevronRight size={17} />
+            <ChevronRight size={18} />
           </button>
         )}
 
@@ -186,14 +187,12 @@ export const DeckSpread: React.FC<DeckSpreadProps> = ({
           ref={trackRef}
           onScroll={handleScroll}
           role="region"
-          aria-label={`Visual briefing for ${paper.title}`}
+          aria-label={`Slides for ${paper.title}`}
         >
           {paper.slides.map((slide, idx) => {
-            const counter = `0${idx + 1} / 0${totalSlides}`;
-
             if (slide.type === 'cover') {
               return (
-                <div key={idx} className="folio-slide folio-deep">
+                <div key={idx} className="slide-card slide-dark">
                   <CoverArtwork
                     coverUrl={paper.coverUrl}
                     storageCoverUrl={paper.storageCoverUrl}
@@ -207,7 +206,6 @@ export const DeckSpread: React.FC<DeckSpreadProps> = ({
                         <span className="dot" />
                         {slide.subtopic}
                       </span>
-                      <span className="slide-counter-mono">{counter}</span>
                     </div>
 
                     <div className="cover-bottom-block">
@@ -221,14 +219,8 @@ export const DeckSpread: React.FC<DeckSpreadProps> = ({
                       <div className="cover-rule" />
                       <p className="cover-full-title">{paper.title}</p>
                       <div className="cover-meta-line">
-                        <span>
-                          {paper.shortAuthor} · {formatDate(paper.lastRecommendedDate)}
-                        </span>
-                        <span>{paper.readMinutes} min read</span>
-                      </div>
-                      <div className="slide-footer-bar">
-                        <span className="slide-footer-brand">SCHOLIA</span>
-                        <span className="slide-footer-id">{paperIdLabel}</span>
+                        <span>{paper.shortAuthor}</span>
+                        <span>{paperIdLabel}</span>
                       </div>
                     </div>
                   </div>
@@ -238,13 +230,10 @@ export const DeckSpread: React.FC<DeckSpreadProps> = ({
 
             if (slide.type === 'before_after') {
               return (
-                <div key={idx} className="folio-slide folio-paper">
+                <div key={idx} className="slide-card slide-light">
                   <div>
-                    <div className="slide-top-row">
-                      <span className="paper-slide-kicker">{slide.kicker}</span>
-                      <span className="slide-counter-mono">{counter}</span>
-                    </div>
-                    <h3 className="paper-slide-heading">{slide.heading}</h3>
+                    <span className="slide-kicker">{slide.kicker}</span>
+                    <h3 className="slide-heading">{slide.heading}</h3>
                   </div>
 
                   <div className="ba-stack">
@@ -259,9 +248,9 @@ export const DeckSpread: React.FC<DeckSpreadProps> = ({
                     {slide.accentNote && <p className="ba-accent-note">{slide.accentNote}</p>}
                   </div>
 
-                  <div className="slide-footer-bar">
-                    <span className="slide-footer-brand">SCHOLIA</span>
-                    <span className="slide-footer-id">{paperIdLabel}</span>
+                  <div className="slide-footer">
+                    <span>Scholia</span>
+                    <span>{paperIdLabel}</span>
                   </div>
                 </div>
               );
@@ -269,13 +258,10 @@ export const DeckSpread: React.FC<DeckSpreadProps> = ({
 
             if (slide.type === 'results') {
               return (
-                <div key={idx} className="folio-slide folio-paper">
+                <div key={idx} className="slide-card slide-light">
                   <div>
-                    <div className="slide-top-row">
-                      <span className="paper-slide-kicker">{slide.kicker}</span>
-                      <span className="slide-counter-mono">{counter}</span>
-                    </div>
-                    <h3 className="paper-slide-heading">{slide.heading}</h3>
+                    <span className="slide-kicker">{slide.kicker}</span>
+                    <h3 className="slide-heading">{slide.heading}</h3>
                   </div>
 
                   <div className="results-table-wrap">
@@ -300,9 +286,9 @@ export const DeckSpread: React.FC<DeckSpreadProps> = ({
                     {slide.footnote && <p className="results-footnote">{slide.footnote}</p>}
                   </div>
 
-                  <div className="slide-footer-bar">
-                    <span className="slide-footer-brand">SCHOLIA</span>
-                    <span className="slide-footer-id">{paperIdLabel}</span>
+                  <div className="slide-footer">
+                    <span>Scholia</span>
+                    <span>{paperIdLabel}</span>
                   </div>
                 </div>
               );
@@ -310,20 +296,17 @@ export const DeckSpread: React.FC<DeckSpreadProps> = ({
 
             if (slide.type === 'steps') {
               return (
-                <div key={idx} className="folio-slide folio-paper">
+                <div key={idx} className="slide-card slide-light">
                   <div>
-                    <div className="slide-top-row">
-                      <span className="paper-slide-kicker">{slide.kicker}</span>
-                      <span className="slide-counter-mono">{counter}</span>
-                    </div>
-                    <h3 className="paper-slide-heading">{slide.heading}</h3>
+                    <span className="slide-kicker">{slide.kicker}</span>
+                    <h3 className="slide-heading">{slide.heading}</h3>
                   </div>
 
                   <div className="steps-timeline">
                     {slide.steps.map((st, si) => (
                       <div key={si} className="step-row">
                         <div className="step-num-col">
-                          <span className="step-num">0{si + 1}</span>
+                          <span className="step-num">{si + 1}</span>
                           <span className="step-line" />
                         </div>
                         <div className="step-body">
@@ -334,9 +317,9 @@ export const DeckSpread: React.FC<DeckSpreadProps> = ({
                     ))}
                   </div>
 
-                  <div className="slide-footer-bar">
-                    <span className="slide-footer-brand">SCHOLIA</span>
-                    <span className="slide-footer-id">{paperIdLabel}</span>
+                  <div className="slide-footer">
+                    <span>Scholia</span>
+                    <span>{paperIdLabel}</span>
                   </div>
                 </div>
               );
@@ -344,13 +327,10 @@ export const DeckSpread: React.FC<DeckSpreadProps> = ({
 
             if (slide.type === 'caveat') {
               return (
-                <div key={idx} className="folio-slide folio-paper">
+                <div key={idx} className="slide-card slide-light">
                   <div>
-                    <div className="slide-top-row">
-                      <span className="paper-slide-kicker">{slide.kicker}</span>
-                      <span className="slide-counter-mono">{counter}</span>
-                    </div>
-                    <h3 className="paper-slide-heading">{slide.heading}</h3>
+                    <span className="slide-kicker">{slide.kicker}</span>
+                    <h3 className="slide-heading">{slide.heading}</h3>
                   </div>
 
                   <div className="caveat-list">
@@ -362,9 +342,9 @@ export const DeckSpread: React.FC<DeckSpreadProps> = ({
                     ))}
                   </div>
 
-                  <div className="slide-footer-bar">
-                    <span className="slide-footer-brand">SCHOLIA</span>
-                    <span className="slide-footer-id">{paperIdLabel}</span>
+                  <div className="slide-footer">
+                    <span>Scholia</span>
+                    <span>{paperIdLabel}</span>
                   </div>
                 </div>
               );
@@ -372,19 +352,16 @@ export const DeckSpread: React.FC<DeckSpreadProps> = ({
 
             // Final Takeaways Slide
             return (
-              <div key={idx} className="folio-slide folio-deep">
+              <div key={idx} className="slide-card slide-dark">
                 <div>
-                  <div className="slide-top-row">
-                    <span className="takeaways-kicker">{slide.kicker}</span>
-                    <span className="slide-counter-mono">{counter}</span>
-                  </div>
+                  <span className="takeaways-kicker">{slide.kicker}</span>
                   <h3 className="takeaways-heading">{slide.heading}</h3>
                 </div>
 
                 <ul className="takeaways-list">
                   {slide.bullets.map((b, bi) => (
                     <li key={bi}>
-                      <span className="takeaways-idx">0{bi + 1}</span>
+                      <span className="takeaways-bullet-dot" />
                       <span>{b}</span>
                     </li>
                   ))}
@@ -393,37 +370,24 @@ export const DeckSpread: React.FC<DeckSpreadProps> = ({
                 <div>
                   <div className="takeaways-ctas">
                     {bestPdfHref && (
-                      <a
-                        href={bestPdfHref}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="cta-pill primary"
-                      >
+                      <a href={bestPdfHref} target="_blank" rel="noreferrer" className="cta-pill primary">
                         <FileText size={13} />
-                        {pdfButtonLabel}
+                        Open {pdfLabel}
                       </a>
                     )}
                     <button type="button" className="cta-pill" onClick={() => onCopyBibtex(paper)}>
-                      BibTeX
-                    </button>
-                    <button type="button" className="cta-pill" onClick={() => onShare(paper)}>
-                      Share
+                      Copy BibTeX
                     </button>
                     {dataMode === 'firebase' && !paper.hasStoragePdf && (
-                      <button
-                        type="button"
-                        className="cta-pill"
-                        onClick={() => onOpenUploadPdf(paper)}
-                      >
+                      <button type="button" className="cta-pill" onClick={() => onOpenUploadPdf(paper)}>
                         <Upload size={12} />
-                        Archive PDF
+                        Upload PDF
                       </button>
                     )}
                   </div>
-
-                  <div className="slide-footer-bar" style={{ marginTop: 10 }}>
-                    <span className="slide-footer-brand">SCHOLIA</span>
-                    <span className="slide-footer-id">{paperIdLabel}</span>
+                  <div className="slide-footer dark-footer">
+                    <span>Scholia</span>
+                    <span>{paperIdLabel}</span>
                   </div>
                 </div>
               </div>
@@ -432,19 +396,19 @@ export const DeckSpread: React.FC<DeckSpreadProps> = ({
         </div>
       </div>
 
-      {/* Signature Scholia Bottom Chapter Bar (replaces Instagram top story bars) */}
-      <div className="chapter-bar" role="tablist" aria-label="Briefing chapters">
+      {/* Interactive Chapter Pills directly beneath the media deck */}
+      <div className="chapter-strip" role="tablist" aria-label="Deck slides">
         {paper.slides.map((s, i) => (
           <button
             key={i}
             type="button"
             role="tab"
             aria-selected={i === slideIdx}
-            className={`chapter-tab ${i === slideIdx ? 'active' : ''} ${i < slideIdx ? 'visited' : ''}`}
+            className={`chapter-pill ${i === slideIdx ? 'active' : ''}`}
             onClick={() => goToSlide(i)}
           >
-            <span className="chapter-num">0{i + 1}</span>
-            <span className="chapter-name">{slideTabLabel(s, i)}</span>
+            <span className="chapter-idx">{i + 1}</span>
+            <span>{slideLabel(s, i)}</span>
           </button>
         ))}
       </div>
@@ -452,41 +416,61 @@ export const DeckSpread: React.FC<DeckSpreadProps> = ({
   );
 
   if (focusMode) {
-    return renderDeckViewport();
+    return renderCarousel();
   }
 
   return (
     <article
       id={`post-${paper.docId}`}
-      className={`monograph-spread ${compactMode ? 'compact' : ''} ${isFocused ? 'keyboard-focused' : ''}`}
+      className={`feed-post ${isFocused ? 'keyboard-focused' : ''}`}
     >
-      {/* Left Pane: Tactile Visual Deck */}
-      <div className="spread-deck-col">{renderDeckViewport()}</div>
-
-      {/* Right Pane: Bibliographic Dossier & Research Workbench */}
-      <div className="spread-dossier-col">
-        <div className="dossier-top">
-          <div className="dossier-meta-strip">
-            <span className="folio-code">NO. {String(paper.paperId).padStart(4, '0')}</span>
-            {paper.publicationYear && <span className="meta-chip">{paper.publicationYear}</span>}
-            {paper.timesRecommended > 1 && (
-              <span className="meta-chip accent">
-                <Sparkles size={11} />
-                Surfaced {paper.timesRecommended}×
-              </span>
-            )}
-            {hasArchivedPdf && (
-              <span className="meta-chip pine">
-                {paper.localPdfUrl ? 'Local PDF' : 'Archived PDF'}
-              </span>
-            )}
+      {/* Social Post Header (X / Bluesky rhythm) */}
+      <header className="feed-post-header">
+        <div className="feed-post-author-group">
+          <div
+            className="author-avatar"
+            style={{ background: paper.palette.deep, color: paper.palette.glow }}
+          >
+            {paper.monogram}
           </div>
+          <div className="author-meta">
+            <div className="author-line">
+              <span className="author-name">{paper.shortAuthor}</span>
+              <span className="author-dot">·</span>
+              <span className="post-time">{formatRelativeOrDate(paper.lastRecommendedDate)}</span>
+              {paper.timesRecommended > 1 && (
+                <span className="trending-chip">
+                  <Sparkles size={11} />
+                  {paper.timesRecommended}×
+                </span>
+              )}
+            </div>
+            <div className="author-subline">
+              {paper.venue ? `${paper.venue.slice(0, 42)}${paper.venue.length > 42 ? '…' : ''}` : paperIdLabel}
+              {paper.publicationYear ? ` · ${paper.publicationYear}` : ''}
+            </div>
+          </div>
+        </div>
+
+        <div className="feed-post-header-right">
+          {bestPdfHref && hasDirectPdf && (
+            <a
+              href={bestPdfHref}
+              target="_blank"
+              rel="noreferrer"
+              className="header-pdf-chip"
+              title="Open paper PDF"
+            >
+              <FileText size={13} />
+              <span>{pdfLabel}</span>
+            </a>
+          )}
 
           <div className="post-more-wrap">
             <button
               type="button"
               className="icon-btn"
-              aria-label="More paper actions"
+              aria-label="More options"
               onClick={(e) => {
                 e.stopPropagation();
                 setMenuOpen((prev) => !prev);
@@ -500,13 +484,18 @@ export const DeckSpread: React.FC<DeckSpreadProps> = ({
                 {bestPdfHref && (
                   <a href={bestPdfHref} target="_blank" rel="noreferrer" onClick={() => setMenuOpen(false)}>
                     <FileText size={15} />
-                    {pdfButtonLabel}
+                    Open {pdfLabel}
                   </a>
                 )}
-                {paper.scholarUrl && (
-                  <a href={paper.scholarUrl} target="_blank" rel="noreferrer" onClick={() => setMenuOpen(false)}>
+                {(paper.articleUrl || paper.scholarUrl) && (
+                  <a
+                    href={paper.articleUrl || paper.scholarUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    onClick={() => setMenuOpen(false)}
+                  >
                     <ArrowUpRight size={15} />
-                    View on Google Scholar
+                    Open source page
                   </a>
                 )}
                 <button
@@ -517,7 +506,7 @@ export const DeckSpread: React.FC<DeckSpreadProps> = ({
                   }}
                 >
                   <Copy size={15} />
-                  Copy BibTeX citation
+                  Copy BibTeX
                 </button>
                 <button
                   type="button"
@@ -527,7 +516,7 @@ export const DeckSpread: React.FC<DeckSpreadProps> = ({
                   }}
                 >
                   <FolderPlus size={15} />
-                  Add to reading folder…
+                  Add to collection…
                 </button>
                 {dataMode === 'firebase' && !paper.hasStoragePdf && (
                   <button
@@ -538,156 +527,116 @@ export const DeckSpread: React.FC<DeckSpreadProps> = ({
                     }}
                   >
                     <Upload size={15} />
-                    Upload PDF to Cloud Storage
+                    Upload PDF to Cloud
                   </button>
                 )}
               </div>
             )}
           </div>
         </div>
+      </header>
 
-        {/* Title & Attribution */}
-        <div className="dossier-body">
-          <div className="dossier-venue">
-            {paper.venue || (paper.arxivId ? `arXiv preprint · ${paper.arxivId}` : 'Scholarly Alert')}
-          </div>
-          <h3 className="dossier-title">{paper.title}</h3>
-          <div className="dossier-authors">{paper.authors || paper.shortAuthor}</div>
-
-          {/* Topic Chips */}
-          <div className="dossier-topics">
-            {paper.topics.slice(0, 4).map((t) => (
-              <button
-                key={t}
-                type="button"
-                className="dossier-topic-btn"
-                onClick={() => onSelectTopic(t)}
-              >
-                <span className="topic-dot" style={{ background: paper.palette.dot }} />
-                {t}
-              </button>
-            ))}
-          </div>
-
-          {/* Synopsis */}
-          <p className="dossier-synopsis">
-            {captionExpanded || paper.caption.length <= 210
-              ? paper.caption
-              : `${paper.caption.slice(0, 206)}…`}
-            {paper.caption.length > 210 && (
-              <button
-                type="button"
-                className="more-link"
-                onClick={() => setCaptionExpanded((e) => !e)}
-              >
-                {captionExpanded ? 'Show less' : 'Read full note'}
-              </button>
-            )}
-          </p>
-        </div>
-
-        {/* Research Action Workbench */}
-        <div className="dossier-footer">
-          <div className="dossier-primary-actions">
-            {bestPdfHref && (
-              <a
-                href={bestPdfHref}
-                target="_blank"
-                rel="noreferrer"
-                className="workbench-btn primary"
-              >
-                <FileText size={15} />
-                {pdfButtonLabel}
-              </a>
-            )}
-            {(paper.articleUrl || paper.scholarUrl) && (
-              <a
-                href={paper.articleUrl || paper.scholarUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="workbench-btn"
-              >
-                Source
-                <ArrowUpRight size={14} />
-              </a>
-            )}
+      {/* Post Lead-in Copy ABOVE the Carousel (Distinct from Instagram!) */}
+      <div className="feed-post-copy">
+        <h3 className="feed-post-title">{paper.title}</h3>
+        <p className="feed-post-caption">
+          {captionExpanded || paper.caption.length <= 185
+            ? paper.caption
+            : `${paper.caption.slice(0, 182)}…`}
+          {paper.caption.length > 185 && (
             <button
               type="button"
-              className="workbench-btn"
-              onClick={() => onCopyBibtex(paper)}
-              title="Copy BibTeX"
+              className="more-link"
+              onClick={() => setCaptionExpanded((e) => !e)}
             >
-              <Copy size={14} />
-              BibTeX
+              {captionExpanded ? 'less' : 'more'}
             </button>
-          </div>
+          )}
+        </p>
 
-          <div className="dossier-utility-row">
-            <div className="dossier-utility-left">
-              <button
-                type="button"
-                className={`util-pill ${isLiked ? 'endorsed' : ''}`}
-                onClick={() => onToggleLike(paper)}
-                aria-label={isLiked ? 'Remove endorsement' : 'Endorse paper'}
-              >
-                <ThumbsUp size={15} fill={isLiked ? 'currentColor' : 'none'} />
-                <span>{paper.likeCount > 0 ? paper.likeCount : 'Endorse'}</span>
-              </button>
-
-              <button
-                type="button"
-                className="util-pill"
-                onClick={() => onOpenComments(paper, slideIdx)}
-                aria-label="Open slide annotations"
-              >
-                <MessageSquareText size={15} />
-                <span>
-                  {paper.commentCount > 0
-                    ? `${paper.commentCount} ${paper.commentCount === 1 ? 'note' : 'notes'}`
-                    : 'Annotate'}
-                </span>
-              </button>
-
-              <button
-                type="button"
-                className="util-pill"
-                onClick={() => onOpenCollections(paper)}
-                aria-label="Organize into collection"
-              >
-                <FolderPlus size={15} />
-                <span>Folder</span>
-              </button>
-
-              <button
-                type="button"
-                className="util-pill"
-                onClick={() => onShare(paper)}
-                aria-label="Share briefing"
-              >
-                <Share2 size={14} />
-              </button>
-            </div>
-
+        <div className="feed-post-tags">
+          {paper.topics.slice(0, 3).map((t) => (
             <button
+              key={t}
               type="button"
-              className={`util-pill save-pill ${isSaved ? 'saved' : ''}`}
-              onClick={() => onToggleSave(paper)}
-              aria-label={isSaved ? 'Remove from Reading Room' : 'Save to Reading Room'}
+              className="hashtag-pill"
+              onClick={() => onSelectTopic(t)}
             >
-              <Bookmark size={15} fill={isSaved ? 'currentColor' : 'none'} />
-              <span>{isSaved ? 'Saved' : 'Save'}</span>
+              #{t.replace(/\s+/g, '')}
             </button>
-          </div>
-
-          <div className="dossier-stamp">
-            <span>Alerted {formatDate(paper.lastRecommendedDate)}</span>
-            <span>·</span>
-            <span>
-              {totalSlides} cards · {paper.readMinutes} min
-            </span>
-          </div>
+          ))}
         </div>
       </div>
+
+      {/* Swipeable Visual Deck */}
+      {renderCarousel()}
+
+      {/* Crisp Social Action Bar with Inline Counts + Quick BibTeX */}
+      <footer className="feed-action-bar">
+        <div className="feed-action-group">
+          <button
+            type="button"
+            className={`social-pill-btn ${isLiked ? 'liked' : ''}`}
+            onClick={() => onToggleLike(paper)}
+            aria-label={isLiked ? 'Unlike paper' : 'Like paper'}
+          >
+            <Heart size={17} fill={isLiked ? 'currentColor' : 'none'} />
+            <span>{paper.likeCount}</span>
+          </button>
+
+          <button
+            type="button"
+            className="social-pill-btn"
+            onClick={() => onOpenComments(paper, slideIdx)}
+            aria-label="Slide notes"
+          >
+            <MessageCircle size={17} />
+            <span>{paper.commentCount}</span>
+          </button>
+
+          <button
+            type="button"
+            className="social-pill-btn"
+            onClick={() => onCopyBibtex(paper)}
+            aria-label="Copy BibTeX"
+            title="Copy BibTeX citation"
+          >
+            <Quote size={16} />
+            <span>Cite</span>
+          </button>
+
+          <button
+            type="button"
+            className="social-pill-btn"
+            onClick={() => onShare(paper)}
+            aria-label="Share paper"
+          >
+            <Share2 size={16} />
+          </button>
+        </div>
+
+        <div className="feed-action-right">
+          <button
+            type="button"
+            className="social-pill-btn"
+            onClick={() => onOpenCollections(paper)}
+            aria-label="Add to collection"
+            title="Add to collection"
+          >
+            <FolderPlus size={17} />
+          </button>
+
+          <button
+            type="button"
+            className={`social-pill-btn ${isSaved ? 'saved' : ''}`}
+            onClick={() => onToggleSave(paper)}
+            aria-label={isSaved ? 'Remove bookmark' : 'Bookmark paper'}
+          >
+            <Bookmark size={17} fill={isSaved ? 'currentColor' : 'none'} />
+            <span>{isSaved ? 'Saved' : 'Save'}</span>
+          </button>
+        </div>
+      </footer>
     </article>
   );
 };

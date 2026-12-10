@@ -395,7 +395,7 @@ export const CommentsModal: React.FC<CommentsModalProps> = ({
               <button
                 key={idx}
                 type="button"
-                className={`topic-pill ${selectedSlide === idx ? 'active' : ''}`}
+                className={`topic-chip ${selectedSlide === idx ? 'active' : ''}`}
                 style={{ padding: '4px 10px', fontSize: 11.5 }}
                 onClick={() => setSelectedSlide(idx)}
               >

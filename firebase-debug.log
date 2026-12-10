@@ -1,0 +1,37 @@
+[debug] [2026-12-10T10:56:25.923Z] ----------------------------------------------------------------------
+[debug] [2026-12-10T10:56:25.924Z] Command:       C:\Program Files\nodejs\node.exe C:\Users\Lucas\AppData\Local\npm-cache\_npx\ba4f1959e38407b5\node_modules\firebase-tools\lib\bin\firebase.js deploy --only hosting --project instascholar-feed-2026
+[debug] [2026-12-10T10:56:25.924Z] CLI Version:   15.39.0
+[debug] [2026-12-10T10:56:25.924Z] Platform:      win32
+[debug] [2026-12-10T10:56:25.924Z] Node Version:  v24.21.0
+[debug] [2026-12-10T10:56:25.925Z] Detected Agent: antigravity
+[debug] [2026-12-10T10:56:25.925Z] Time:          Thu Dec 10 2026 11:56:25 GMT+0100 (Central European Standard Time)
+[debug] [2026-12-10T10:56:25.925Z] ----------------------------------------------------------------------
+[debug] 
+[debug] [2026-12-10T10:56:27.439Z] > command requires scopes: ["email","openid","https://www.googleapis.com/auth/cloudplatformprojects.readonly","https://www.googleapis.com/auth/firebase","https://www.googleapis.com/auth/cloud-platform"]
+[debug] [2026-12-10T10:56:27.439Z] > authorizing via signed-in user (anastluc@gmail.com)
+[debug] [2026-12-10T10:56:27.439Z] [iam] checking project instascholar-feed-2026 for permissions ["firebase.projects.get","firebasehosting.sites.update"]
+[debug] [2026-12-10T10:56:27.450Z] Checked if tokens are valid: true, expires at: 1796902617993
+[debug] [2026-12-10T10:56:27.450Z] Checked if tokens are valid: true, expires at: 1796902617993
+[debug] [2026-12-10T10:56:27.450Z] >>> [apiv2][query] POST https://cloudresourcemanager.googleapis.com/v1/projects/instascholar-feed-2026:testIamPermissions [none]
+[debug] [2026-12-10T10:56:27.451Z] >>> [apiv2][(partial)header] POST https://cloudresourcemanager.googleapis.com/v1/projects/instascholar-feed-2026:testIamPermissions  x-goog-user-project=instascholar-feed-2026
+[debug] [2026-12-10T10:56:27.451Z] >>> [apiv2][body] POST https://cloudresourcemanager.googleapis.com/v1/projects/instascholar-feed-2026:testIamPermissions {"permissions":["firebase.projects.get","firebasehosting.sites.update"]}
+[debug] [2026-12-10T10:56:28.290Z] <<< [apiv2][status] POST https://cloudresourcemanager.googleapis.com/v1/projects/instascholar-feed-2026:testIamPermissions 200
+[debug] [2026-12-10T10:56:28.290Z] <<< [apiv2][body] POST https://cloudresourcemanager.googleapis.com/v1/projects/instascholar-feed-2026:testIamPermissions {"permissions":["firebase.projects.get","firebasehosting.sites.update"]}
+[debug] [2026-12-10T10:56:28.292Z] Checked if tokens are valid: true, expires at: 1796902617993
+[debug] [2026-12-10T10:56:28.292Z] Checked if tokens are valid: true, expires at: 1796902617993
+[debug] [2026-12-10T10:56:28.293Z] >>> [apiv2][query] GET https://firebase.googleapis.com/v1beta1/projects/instascholar-feed-2026 [none]
+[debug] [2026-12-10T10:56:28.722Z] <<< [apiv2][status] GET https://firebase.googleapis.com/v1beta1/projects/instascholar-feed-2026 200
+[debug] [2026-12-10T10:56:28.722Z] <<< [apiv2][body] GET https://firebase.googleapis.com/v1beta1/projects/instascholar-feed-2026 {"projectId":"instascholar-feed-2026","projectNumber":"1086077190112","displayName":"InstaScholar","name":"projects/instascholar-feed-2026","resources":{"hostingSite":"instascholar-feed-2026"},"state":"ACTIVE","labels":{"firebase":"enabled","firebase/storage-default-bucket":"created"},"etag":"1_89ba3503-d278-4f79-afea-2524e6b02809"}
+[info] 
+[info] === Deploying to 'instascholar-feed-2026'...
+[info] 
+[info] i  deploying hosting 
+[debug] [2026-12-10T10:56:28.725Z] Checked if tokens are valid: true, expires at: 1796902617993
+[debug] [2026-12-10T10:56:28.725Z] Checked if tokens are valid: true, expires at: 1796902617993
+[debug] [2026-12-10T10:56:28.725Z] >>> [apiv2][query] GET https://firebasehosting.googleapis.com/v1beta1/projects/instascholar-feed-2026/sites/instascholar-feed-2026 [none]
+[debug] [2026-12-10T10:56:29.690Z] <<< [apiv2][status] GET https://firebasehosting.googleapis.com/v1beta1/projects/instascholar-feed-2026/sites/instascholar-feed-2026 200
+[debug] [2026-12-10T10:56:29.690Z] <<< [apiv2][body] GET https://firebasehosting.googleapis.com/v1beta1/projects/instascholar-feed-2026/sites/instascholar-feed-2026 {"name":"projects/instascholar-feed-2026/sites/instascholar-feed-2026","defaultUrl":"https://instascholar-feed-2026.web.app","type":"DEFAULT_SITE"}
+[debug] [2026-12-10T10:56:29.691Z] Checked if tokens are valid: true, expires at: 1796902617993
+[debug] [2026-12-10T10:56:29.691Z] Checked if tokens are valid: true, expires at: 1796902617993
+[debug] [2026-12-10T10:56:29.691Z] >>> [apiv2][query] POST https://firebasehosting.googleapis.com/v1beta1/projects/instascholar-feed-2026/sites/instascholar-feed-2026/versions [none]
+[debug] [2026-12-10T10:56:29.691Z] >>> [apiv2][body] POST https://firebasehosting.googleapis.com/v1beta1/projects/instascholar-feed-2026/sites/instascholar-feed-2026/versions {"status":"CREATED","labels":{"deployment-tool":"cli-firebase"}}

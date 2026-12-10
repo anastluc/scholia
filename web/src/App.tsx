@@ -20,21 +20,20 @@ import {
   where,
 } from 'firebase/firestore';
 import {
-  BookOpen,
-  Columns2,
+  Bookmark,
+  Compass,
   Database,
+  Flame,
+  Home,
   Keyboard,
-  LayoutGrid,
   Loader2,
-  Maximize2,
   Moon,
+  PlaySquare,
   Search,
+  Settings,
   SlidersHorizontal,
-  Square,
   Sun,
   User as UserIcon,
-  Wrench,
-  BookMarked,
 } from 'lucide-react';
 import { auth, DATA_MODE, db } from './firebase';
 import { localApi } from './data/localApi';
@@ -65,7 +64,6 @@ const DEFAULT_PROFILE: UserProfile = {
   defaultTab: 'for-you',
   defaultOrder: 'default',
   hideRead: false,
-  cardLayout: 'spread',
 };
 
 const PAGE_SIZE = 20;
@@ -76,6 +74,7 @@ export function App() {
   const [sortOrder, setSortOrder] = useState<SortOrder>('default');
   const [selectedTopic, setSelectedTopic] = useState<string>('');
   const [showSortPanel, setShowSortPanel] = useState(false);
+  const [quickSearch, setQuickSearch] = useState('');
 
   const [user, setUser] = useState<User | null>(null);
   const [profile, setProfile] = useState<UserProfile>(() => {
@@ -120,7 +119,7 @@ export function App() {
     }, 2400);
   }, []);
 
-  // Theme application (Light Parchment / Dark Midnight Study / System)
+  // Theme application (Light / Dark / System)
   useEffect(() => {
     const apply = () => {
       const dark =
@@ -219,7 +218,7 @@ export function App() {
       setCollections(
         snap.docs.map((d) => ({
           id: d.id,
-          name: String(d.data().name || 'Folder'),
+          name: String(d.data().name || 'Collection'),
           description: d.data().description || '',
           paperIds: Array.isArray(d.data().paperIds) ? d.data().paperIds : [],
           createdAt: String(d.data().createdAt || ''),
@@ -234,7 +233,7 @@ export function App() {
     };
   }, [user]);
 
-  // Load global archive stats
+  // Load global stats
   useEffect(() => {
     if (DATA_MODE === 'local') {
       localApi
@@ -370,7 +369,7 @@ export function App() {
     loadPapers(true);
   }, [loadPapers]);
 
-  // Remote / SQLite FTS search for Catalog view
+  // Remote / SQLite FTS search
   const handleSearchRemote = useCallback(async (queryText: string) => {
     if (DATA_MODE === 'local') {
       try {
@@ -405,12 +404,17 @@ export function App() {
     }
   }, []);
 
-  // Client-side personalization
+  // Client-side personalization + inline search filter
   const visibleFeed = useMemo(() => {
     const readSet = new Set(readIds);
+    const q = quickSearch.trim().toLowerCase();
     const list = papers.filter((p) => {
       if (profile.hideRead && readSet.has(p.docId)) return false;
       if (profile.mutedTopics.length > 0 && profile.mutedTopics.includes(p.primaryTopic)) return false;
+      if (q) {
+        const hay = `${p.title} ${p.authors} ${p.venue} ${p.primaryTopic} ${p.caption}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
       return true;
     });
 
@@ -423,12 +427,18 @@ export function App() {
       });
     }
     return list;
-  }, [papers, profile.hideRead, profile.mutedTopics, profile.followedTopics, readIds, feedTab]);
+  }, [papers, profile.hideRead, profile.mutedTopics, profile.followedTopics, readIds, feedTab, quickSearch]);
 
   const papersById = useMemo(() => {
     const m = new Map<string, Paper>();
     papers.forEach((p) => m.set(p.docId, p));
     return m;
+  }, [papers]);
+
+  const trendingPapers = useMemo(() => {
+    return [...papers]
+      .sort((a, b) => b.timesRecommended - a.timesRecommended || (b.hasCustomCover ? 1 : 0) - (a.hasCustomCover ? 1 : 0))
+      .slice(0, 5);
   }, [papers]);
 
   const updateProfile = useCallback(
@@ -466,7 +476,7 @@ export function App() {
             prev.map((p) => (p.docId === paper.docId ? { ...p, likeCount: res.likeCount } : p)),
           );
         } catch {
-          showToast('Could not save endorsement');
+          showToast('Could not save like');
         }
         return;
       }
@@ -491,7 +501,7 @@ export function App() {
         }
         await updateDoc(doc(db, 'papers', paper.docId), { likeCount: increment(delta) });
       } catch {
-        showToast('Could not update endorsement right now');
+        showToast('Could not update like right now');
       }
     },
     [user, likedIds, showToast],
@@ -508,7 +518,7 @@ export function App() {
             else next.delete(paper.docId);
             return next;
           });
-          showToast(res.saved ? 'Saved to Reading Room' : 'Removed from Reading Room');
+          showToast(res.saved ? 'Saved to Bookmarks' : 'Removed from Bookmarks');
         } catch {
           showToast('Could not update bookmark');
         }
@@ -523,10 +533,10 @@ export function App() {
       const saveRef = doc(db, 'users', user.uid, 'saved', paper.docId);
       if (already) {
         await deleteDoc(saveRef);
-        showToast('Removed from Reading Room');
+        showToast('Removed from Bookmarks');
       } else {
         await setDoc(saveRef, { paperId: paper.docId, savedAt: new Date().toISOString() });
-        showToast('Saved to Reading Room');
+        showToast('Saved to Bookmarks');
       }
     },
     [user, savedIds, showToast],
@@ -555,7 +565,7 @@ export function App() {
       if (DATA_MODE === 'local') {
         const created = await localApi.createCollection(name, initialPaperId);
         setCollections((prev) => [created, ...prev]);
-        showToast(`Created folder "${name}"`);
+        showToast(`Created collection "${name}"`);
         return;
       }
       if (!user || !db) {
@@ -567,7 +577,7 @@ export function App() {
         paperIds: initialPaperId ? [initialPaperId] : [],
         createdAt: new Date().toISOString(),
       });
-      showToast(`Created folder "${name}"`);
+      showToast(`Created collection "${name}"`);
     },
     [user, showToast],
   );
@@ -596,7 +606,7 @@ export function App() {
   const handleCopyBibtex = useCallback(
     (paper: Paper) => {
       navigator.clipboard?.writeText(paper.bibtex);
-      showToast('BibTeX copied to clipboard');
+      showToast('BibTeX copied');
     },
     [showToast],
   );
@@ -608,7 +618,7 @@ export function App() {
         navigator.share({ title: paper.title, text: paper.caption, url }).catch(() => {});
       } else {
         navigator.clipboard?.writeText(url);
-        showToast('Briefing link copied');
+        showToast('Link copied');
       }
     },
     [showToast],
@@ -617,6 +627,7 @@ export function App() {
   const handleOpenPaperInFeed = useCallback((paper: Paper) => {
     setRoute('feed');
     setSelectedTopic('');
+    setQuickSearch('');
     setPapers((prev) => {
       const rest = prev.filter((p) => p.docId !== paper.docId);
       return [paper, ...rest];
@@ -678,65 +689,59 @@ export function App() {
   };
 
   const navItems: { id: RouteId; label: string; icon: React.ReactNode }[] = [
-    { id: 'feed', label: 'Briefings', icon: <BookOpen size={17} /> },
-    { id: 'explore', label: 'Catalog', icon: <LayoutGrid size={17} /> },
-    { id: 'flow', label: 'Focus', icon: <Maximize2 size={17} /> },
-    { id: 'library', label: 'Reading Room', icon: <BookMarked size={17} /> },
-    { id: 'settings', label: 'Pipeline', icon: <Wrench size={17} /> },
+    { id: 'feed', label: 'Feed', icon: <Home size={20} /> },
+    { id: 'explore', label: 'Discover', icon: <Compass size={20} /> },
+    { id: 'flow', label: 'Reels', icon: <PlaySquare size={20} /> },
+    { id: 'library', label: 'Bookmarks', icon: <Bookmark size={20} /> },
+    { id: 'settings', label: 'Pipeline', icon: <Settings size={20} /> },
   ];
 
-  const isCompactLayout = profile.cardLayout === 'compact';
-
   return (
-    <div className="scholia-root">
-      {/* Top Architectural Masthead (Distinct from Instagram side rail) */}
+    <div className="app-root">
+      {/* Top Global Social Header (Bluesky / X hybrid with inline search) */}
       {route !== 'flow' && (
-        <header className="masthead">
-          <div className="masthead-inner">
-            <button type="button" className="brand-crest" onClick={() => setRoute('feed')}>
-              <span className="brand-emblem" aria-hidden="true">
-                <span className="emblem-corner" />
-                S
+        <header className="topbar">
+          <div className="topbar-inner">
+            <button type="button" className="brand-lockup" onClick={() => setRoute('feed')}>
+              <span className="brand-badge" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none">
+                  <path d="M5 7h14M5 12h10M5 17h14" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" />
+                  <circle cx="19" cy="12" r="2.2" fill="#38BDF8" />
+                </svg>
               </span>
-              <span className="brand-text-stack">
-                <span className="brand-title">Scholia</span>
-                <span className="brand-subtitle">SCHOLAR BRIEFINGS</span>
-              </span>
+              <span className="brand-name">Scholia</span>
             </button>
 
-            <nav className="masthead-nav" aria-label="Primary navigation">
-              {navItems.map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  className={`masthead-nav-btn ${route === item.id ? 'active' : ''}`}
-                  onClick={() => setRoute(item.id)}
-                >
-                  {item.icon}
-                  <span>{item.label}</span>
+            <div className="topbar-search">
+              <Search size={16} className="topbar-search-icon" />
+              <input
+                type="text"
+                placeholder="Search papers, authors, venues, topics…"
+                value={quickSearch}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setQuickSearch(val);
+                  if (val.trim().length >= 3) {
+                    handleSearchRemote(val.trim());
+                  }
+                }}
+              />
+              {quickSearch && (
+                <button type="button" className="search-clear" onClick={() => setQuickSearch('')}>
+                  Clear
                 </button>
-              ))}
-            </nav>
+              )}
+            </div>
 
-            <div className="masthead-tools">
+            <div className="topbar-actions">
               <button
                 type="button"
-                className="mode-pill"
+                className="status-chip"
                 onClick={() => setRoute('settings')}
-                title="View archive & pipeline status"
+                title="Archive mode & pipeline status"
               >
-                <span className="mode-dot" />
-                <span>{DATA_MODE === 'local' ? 'Local Archive' : 'Cloud Archive'}</span>
-              </button>
-
-              <button
-                type="button"
-                className="icon-btn"
-                onClick={() => setRoute('explore')}
-                aria-label="Search catalog"
-                title="Search catalog"
-              >
-                <Search size={18} />
+                <span className="status-dot" />
+                <span>{DATA_MODE === 'local' ? 'Local DB' : 'Cloud'}</span>
               </button>
 
               <button
@@ -744,7 +749,7 @@ export function App() {
                 className="icon-btn"
                 onClick={() => setShortcutsOpen(true)}
                 aria-label="Keyboard shortcuts"
-                title="Keyboard shortcuts (?)"
+                title="Shortcuts (?)"
               >
                 <Keyboard size={18} />
               </button>
@@ -753,8 +758,8 @@ export function App() {
                 type="button"
                 className="icon-btn"
                 onClick={toggleThemeQuick}
-                aria-label="Toggle theme"
-                title="Switch Parchment / Midnight Study"
+                aria-label="Toggle light or dark mode"
+                title="Toggle theme"
               >
                 {profile.theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
               </button>
@@ -762,15 +767,15 @@ export function App() {
               {DATA_MODE === 'firebase' && (
                 <button
                   type="button"
-                  className="account-pill"
+                  className="auth-pill"
                   onClick={() => (user && !user.isAnonymous ? setRoute('settings') : setAuthModalOpen(true))}
                 >
                   {user?.photoURL ? (
-                    <img src={user.photoURL} alt="" className="account-avatar" />
+                    <img src={user.photoURL} alt="" className="auth-avatar" />
                   ) : (
                     <UserIcon size={15} />
                   )}
-                  <span className="account-pill-label">
+                  <span className="auth-label">
                     {user && !user.isAnonymous ? user.displayName?.split(' ')[0] || 'Account' : 'Sign in'}
                   </span>
                 </button>
@@ -780,7 +785,7 @@ export function App() {
         </header>
       )}
 
-      {/* Main Content */}
+      {/* Main Layout */}
       {route === 'flow' ? (
         <FlowView
           papers={visibleFeed}
@@ -805,261 +810,308 @@ export function App() {
           onMarkRead={handleMarkRead}
         />
       ) : (
-        <main className="page-main">
-          {route === 'feed' && (
-            <div className={`briefings-shell ${isCompactLayout ? 'compact-shell' : ''}`}>
-              {/* Editorial Masthead Telemetry Strip */}
-              <section className="archive-banner">
-                <div className="archive-banner-left">
-                  <span className="section-eyebrow">LITERATURE DISPATCH</span>
-                  <h1 className="archive-headline">Visual Briefings from Your Scholar Alerts</h1>
-                  <p className="archive-subcopy">
-                    {stats
-                      ? `${stats.totalEmails.toLocaleString()} Google Scholar dispatches (${stats.dateMin || '—'} – ${stats.dateMax || '—'}) distilled into structured 5-card monographs.`
-                      : 'Distilled 5-card research monographs with open-access PDFs and slide-anchored marginalia.'}
-                  </p>
-                </div>
-
-                <div className="archive-kpi-row">
-                  <div className="kpi-box">
-                    <span className="kpi-num">{(stats?.totalPapers || papers.length).toLocaleString()}</span>
-                    <span className="kpi-label">Briefings</span>
-                  </div>
-                  <div className="kpi-box">
-                    <span className="kpi-num">
-                      {(stats?.storagePdfCount ?? stats?.localPdfCount ?? 0).toLocaleString()}
-                    </span>
-                    <span className="kpi-label">PDFs Ready</span>
-                  </div>
-                  <div className="kpi-box">
-                    <span className="kpi-num">{(stats?.topics?.length || 0).toLocaleString()}</span>
-                    <span className="kpi-label">Disciplines</span>
-                  </div>
-                </div>
-              </section>
-
-              {/* Stream Controls + Layout Switch */}
-              <div className="stream-toolbar">
-                <div className="stream-tabs">
-                  {([
-                    ['for-you', 'Curated'],
-                    ['trending', 'Recurring'],
-                    ['fresh', 'Latest'],
-                    ['topics', 'Disciplines'],
-                  ] as [FeedTab, string][]).map(([id, label]) => (
-                    <button
-                      key={id}
-                      type="button"
-                      className={`stream-tab ${feedTab === id ? 'active' : ''}`}
-                      onClick={() => {
-                        setFeedTab(id);
-                        if (id !== 'topics') setSelectedTopic('');
-                      }}
-                    >
-                      {label}
-                    </button>
-                  ))}
-                </div>
-
-                <div className="stream-controls-right">
-                  <div className="layout-toggle" role="group" aria-label="Card layout">
-                    <button
-                      type="button"
-                      className={!isCompactLayout ? 'active' : ''}
-                      onClick={() => updateProfile({ cardLayout: 'spread' })}
-                      title="Editorial Spread layout"
-                    >
-                      <Columns2 size={15} />
-                      <span>Spread</span>
-                    </button>
-                    <button
-                      type="button"
-                      className={isCompactLayout ? 'active' : ''}
-                      onClick={() => updateProfile({ cardLayout: 'compact' })}
-                      title="Compact single-column deck"
-                    >
-                      <Square size={14} />
-                      <span>Deck</span>
-                    </button>
-                  </div>
-
-                  <button
-                    type="button"
-                    className={`filter-toggle-btn ${showSortPanel ? 'active' : ''}`}
-                    onClick={() => setShowSortPanel((v) => !v)}
-                  >
-                    <SlidersHorizontal size={15} />
-                    <span>Sort</span>
-                  </button>
-                </div>
-              </div>
-
-              {/* Discipline Ribbon */}
-              <div className="topic-ribbon">
+        <div className="social-grid">
+          {/* Left Navigation Column */}
+          <aside className="left-sidebar">
+            <nav className="side-nav" aria-label="Primary navigation">
+              {navItems.map((item) => (
                 <button
+                  key={item.id}
                   type="button"
-                  className={`topic-pill ${!selectedTopic ? 'active' : ''}`}
-                  onClick={() => setSelectedTopic('')}
+                  className={`side-nav-btn ${route === item.id ? 'active' : ''}`}
+                  onClick={() => setRoute(item.id)}
                 >
-                  All fields
+                  {item.icon}
+                  <span>{item.label}</span>
                 </button>
-                {(stats?.topics || []).map((t) => (
-                  <button
-                    key={t.name}
-                    type="button"
-                    className={`topic-pill ${selectedTopic === t.name ? 'active' : ''}`}
-                    onClick={() => setSelectedTopic(selectedTopic === t.name ? '' : t.name)}
-                  >
-                    <span className="topic-dot" style={{ background: t.dot }} />
-                    {t.name}
-                    <span className="topic-count">{t.count}</span>
-                  </button>
-                ))}
+              ))}
+            </nav>
+
+            <div className="sidebar-summary-card">
+              <div className="summary-card-head">
+                <Database size={15} />
+                <span>{DATA_MODE === 'local' ? 'Local Archive' : 'Cloud Feed'}</span>
               </div>
-
-              {/* Sort Panel */}
-              {showSortPanel && (
-                <div className="sort-drawer">
-                  <span className="sort-drawer-label">Order by</span>
-                  {([
-                    ['default', 'Editorial default'],
-                    ['newest', 'Most recent alert'],
-                    ['recommended', 'Most surfaced'],
-                    ['with-pdf', 'PDF archived first'],
-                  ] as [SortOrder, string][]).map(([val, label]) => (
-                    <button
-                      key={val}
-                      type="button"
-                      className={`topic-pill ${sortOrder === val ? 'active' : ''}`}
-                      onClick={() => setSortOrder(val)}
-                    >
-                      {label}
-                    </button>
-                  ))}
+              <div className="summary-stats-row">
+                <div>
+                  <strong>{(stats?.totalPapers || papers.length).toLocaleString()}</strong>
+                  <span>Papers</span>
                 </div>
-              )}
-
-              {/* Feed List */}
-              {loadingPapers ? (
-                <div className="loading-state">
-                  <Loader2 size={24} className="spin" />
-                  <span>Assembling your paper briefings…</span>
+                <div>
+                  <strong>{(stats?.storagePdfCount ?? stats?.localPdfCount ?? 0).toLocaleString()}</strong>
+                  <span>PDFs</span>
                 </div>
-              ) : visibleFeed.length === 0 ? (
-                <div className="panel-card" style={{ textAlign: 'center' }}>
-                  <Database size={26} color="var(--brand)" style={{ marginBottom: 10 }} />
-                  <h3 style={{ marginBottom: 6 }}>No briefings match this view</h3>
-                  <p className="hint">
-                    {papers.length === 0 && DATA_MODE === 'local'
-                      ? 'Your local SQLite archive is empty. Run `uv run scholia fetch` or `uv run scholia demo` to populate briefings.'
-                      : 'Try clearing the active discipline or sort filters.'}
-                  </p>
-                  <button
-                    type="button"
-                    className="secondary-btn"
-                    onClick={() => {
-                      setSelectedTopic('');
-                      setSortOrder('default');
-                      setFeedTab('for-you');
-                    }}
-                  >
-                    Reset filters
-                  </button>
-                </div>
-              ) : (
-                <div className="spreads-list">
-                  {visibleFeed.map((paper, idx) => (
-                    <DeckSpread
-                      key={paper.docId}
-                      paper={paper}
-                      dataMode={DATA_MODE}
-                      compactMode={isCompactLayout}
-                      isLiked={likedIds.has(paper.docId)}
-                      isSaved={savedIds.has(paper.docId)}
-                      isFocused={idx === focusedIndex}
-                      activeSlideOverride={slideOverrides[paper.docId]}
-                      onSlideChange={(pid, sIdx) => {
-                        setSlideOverrides((prev) => ({ ...prev, [pid]: sIdx }));
-                        handleMarkRead(pid, sIdx);
-                      }}
-                      onToggleLike={handleToggleLike}
-                      onToggleSave={handleToggleSave}
-                      onOpenComments={(p, sIdx) => setCommentsState({ paper: p, slideIndex: sIdx })}
-                      onCopyBibtex={handleCopyBibtex}
-                      onShare={handleShare}
-                      onSelectTopic={(t) => {
-                        setSelectedTopic(t);
-                        setFeedTab('topics');
-                      }}
-                      onOpenUploadPdf={setUploadPdfPaper}
-                      onOpenCollections={(p) =>
-                        DATA_MODE === 'local' || user ? setCollectionPaper(p) : setAuthModalOpen(true)
-                      }
-                    />
-                  ))}
-
-                  {hasMore && (
-                    <div style={{ display: 'flex', justifyContent: 'center', padding: '16px 0 36px' }}>
-                      <button
-                        type="button"
-                        className="secondary-btn"
-                        disabled={loadingMore}
-                        onClick={() => loadPapers(false)}
-                      >
-                        {loadingMore ? 'Loading more briefings…' : 'Load more briefings'}
-                      </button>
-                    </div>
-                  )}
+              </div>
+              {stats?.dateMax && (
+                <div className="summary-dates">
+                  {stats.dateMin} – {stats.dateMax}
                 </div>
               )}
             </div>
-          )}
+          </aside>
 
-          {route === 'explore' && (
-            <ExploreView
-              papers={papers}
-              stats={stats}
-              onOpenPaperInFeed={handleOpenPaperInFeed}
-              onSearchRemote={handleSearchRemote}
-            />
-          )}
+          {/* Center Social Scroll Feed */}
+          <main className="feed-main">
+            {route === 'feed' && (
+              <div className="feed-stream">
+                {/* Sticky Stream Switcher */}
+                <div className="feed-header-bar">
+                  <div className="feed-tab-pills">
+                    {([
+                      ['for-you', 'For you'],
+                      ['trending', 'Top surfaced'],
+                      ['fresh', 'Latest'],
+                      ['topics', 'Topics'],
+                    ] as [FeedTab, string][]).map(([id, label]) => (
+                      <button
+                        key={id}
+                        type="button"
+                        className={`feed-tab-pill ${feedTab === id ? 'active' : ''}`}
+                        onClick={() => {
+                          setFeedTab(id);
+                          if (id !== 'topics') setSelectedTopic('');
+                        }}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
 
-          {route === 'library' && (
-            <LibraryView
-              papersById={papersById}
-              dataMode={DATA_MODE}
-              savedIds={savedIds}
-              likedIds={likedIds}
-              readIds={readIds}
-              collections={collections}
-              user={user}
-              onOpenAuth={() => setAuthModalOpen(true)}
-              onOpenPaperInFeed={handleOpenPaperInFeed}
-              onCreateCollection={(name) => handleCreateCollection(name)}
-            />
-          )}
+                  <button
+                    type="button"
+                    className={`icon-btn ${showSortPanel ? 'active-tint' : ''}`}
+                    onClick={() => setShowSortPanel((v) => !v)}
+                    aria-label="Sort feed"
+                    title="Sort & filter"
+                  >
+                    <SlidersHorizontal size={17} />
+                  </button>
+                </div>
 
-          {route === 'settings' && (
-            <SettingsView
-              user={user}
-              dataMode={DATA_MODE}
-              profile={profile}
-              stats={stats}
-              readCount={readIds.length}
-              likedCount={likedIds.size}
-              savedCount={savedIds.size}
-              onUpdateProfile={updateProfile}
-              onOpenAuth={() => setAuthModalOpen(true)}
-              onSignOut={async () => {
-                if (auth) await signOut(auth);
-                showToast('Signed out');
-              }}
-            />
-          )}
-        </main>
+                {/* Horizontal Topic Filter Chips */}
+                <div className="topic-chip-strip">
+                  <button
+                    type="button"
+                    className={`topic-chip ${!selectedTopic ? 'active' : ''}`}
+                    onClick={() => setSelectedTopic('')}
+                  >
+                    All
+                  </button>
+                  {(stats?.topics || []).map((t) => (
+                    <button
+                      key={t.name}
+                      type="button"
+                      className={`topic-chip ${selectedTopic === t.name ? 'active' : ''}`}
+                      onClick={() => setSelectedTopic(selectedTopic === t.name ? '' : t.name)}
+                    >
+                      <span className="topic-dot" style={{ background: t.dot }} />
+                      {t.name}
+                    </button>
+                  ))}
+                </div>
+
+                {showSortPanel && (
+                  <div className="sort-panel">
+                    <span className="sort-label">Sort</span>
+                    {([
+                      ['default', 'Default'],
+                      ['newest', 'Newest'],
+                      ['recommended', 'Most recommended'],
+                      ['with-pdf', 'PDF ready'],
+                    ] as [SortOrder, string][]).map(([val, label]) => (
+                      <button
+                        key={val}
+                        type="button"
+                        className={`topic-chip ${sortOrder === val ? 'active' : ''}`}
+                        onClick={() => setSortOrder(val)}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                )}
+
+                {loadingPapers ? (
+                  <div className="loading-state">
+                    <Loader2 size={24} className="spin" />
+                    <span>Loading your paper stream…</span>
+                  </div>
+                ) : visibleFeed.length === 0 ? (
+                  <div className="empty-card">
+                    <h3>No papers match this filter</h3>
+                    <p>
+                      {papers.length === 0 && DATA_MODE === 'local'
+                        ? 'Your local database is empty. Run `uv run scholia fetch` or `uv run scholia demo` to populate papers.'
+                        : 'Try clearing your search or topic filter.'}
+                    </p>
+                    <button
+                      type="button"
+                      className="secondary-btn"
+                      onClick={() => {
+                        setSelectedTopic('');
+                        setSortOrder('default');
+                        setFeedTab('for-you');
+                        setQuickSearch('');
+                      }}
+                    >
+                      Reset feed
+                    </button>
+                  </div>
+                ) : (
+                  <>
+                    <div className="posts-stack">
+                      {visibleFeed.map((paper, idx) => (
+                        <DeckSpread
+                          key={paper.docId}
+                          paper={paper}
+                          dataMode={DATA_MODE}
+                          isLiked={likedIds.has(paper.docId)}
+                          isSaved={savedIds.has(paper.docId)}
+                          isFocused={idx === focusedIndex}
+                          activeSlideOverride={slideOverrides[paper.docId]}
+                          onSlideChange={(pid, sIdx) => {
+                            setSlideOverrides((prev) => ({ ...prev, [pid]: sIdx }));
+                            handleMarkRead(pid, sIdx);
+                          }}
+                          onToggleLike={handleToggleLike}
+                          onToggleSave={handleToggleSave}
+                          onOpenComments={(p, sIdx) => setCommentsState({ paper: p, slideIndex: sIdx })}
+                          onCopyBibtex={handleCopyBibtex}
+                          onShare={handleShare}
+                          onSelectTopic={(t) => {
+                            setSelectedTopic(t);
+                            setFeedTab('topics');
+                          }}
+                          onOpenUploadPdf={setUploadPdfPaper}
+                          onOpenCollections={(p) =>
+                            DATA_MODE === 'local' || user ? setCollectionPaper(p) : setAuthModalOpen(true)
+                          }
+                        />
+                      ))}
+                    </div>
+
+                    {hasMore && (
+                      <div className="load-more-wrap">
+                        <button
+                          type="button"
+                          className="secondary-btn"
+                          disabled={loadingMore}
+                          onClick={() => loadPapers(false)}
+                        >
+                          {loadingMore ? 'Loading more papers…' : 'Load more papers'}
+                        </button>
+                      </div>
+                    )}
+                  </>
+                )}
+              </div>
+            )}
+
+            {route === 'explore' && (
+              <ExploreView
+                papers={papers}
+                stats={stats}
+                onOpenPaperInFeed={handleOpenPaperInFeed}
+                onSearchRemote={handleSearchRemote}
+              />
+            )}
+
+            {route === 'library' && (
+              <LibraryView
+                papersById={papersById}
+                dataMode={DATA_MODE}
+                savedIds={savedIds}
+                likedIds={likedIds}
+                readIds={readIds}
+                collections={collections}
+                user={user}
+                onOpenAuth={() => setAuthModalOpen(true)}
+                onOpenPaperInFeed={handleOpenPaperInFeed}
+                onCreateCollection={(name) => handleCreateCollection(name)}
+              />
+            )}
+
+            {route === 'settings' && (
+              <SettingsView
+                user={user}
+                dataMode={DATA_MODE}
+                profile={profile}
+                stats={stats}
+                readCount={readIds.length}
+                likedCount={likedIds.size}
+                savedCount={savedIds.size}
+                onUpdateProfile={updateProfile}
+                onOpenAuth={() => setAuthModalOpen(true)}
+                onSignOut={async () => {
+                  if (auth) await signOut(auth);
+                  showToast('Signed out');
+                }}
+              />
+            )}
+          </main>
+
+          {/* Right Discovery Sidebar (X / Bluesky Trending Style) */}
+          <aside className="right-sidebar">
+            <div className="widget-card">
+              <div className="widget-title">
+                <Flame size={16} color="var(--brand)" />
+                <span>Trending in your alerts</span>
+              </div>
+              <div className="trending-list">
+                {trendingPapers.map((p, i) => (
+                  <button
+                    key={p.docId}
+                    type="button"
+                    className="trending-row"
+                    onClick={() => handleOpenPaperInFeed(p)}
+                  >
+                    <span className="trending-rank">{i + 1}</span>
+                    <div className="trending-text">
+                      <div className="trending-topic">
+                        {p.primaryTopic}
+                        {p.timesRecommended > 1 ? ` · ${p.timesRecommended}× alerts` : ''}
+                      </div>
+                      <div className="trending-title">{p.title}</div>
+                      <div className="trending-author">{p.shortAuthor}</div>
+                    </div>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="widget-card">
+              <div className="widget-title">
+                <span>Topics</span>
+              </div>
+              <div className="widget-topic-list">
+                {(stats?.topics || []).slice(0, 8).map((t) => (
+                  <button
+                    key={t.name}
+                    type="button"
+                    className={`widget-topic-row ${selectedTopic === t.name ? 'active' : ''}`}
+                    onClick={() => {
+                      setRoute('feed');
+                      setSelectedTopic(selectedTopic === t.name ? '' : t.name);
+                    }}
+                  >
+                    <span className="widget-topic-name">
+                      <span className="topic-dot" style={{ background: t.dot }} />
+                      {t.name}
+                    </span>
+                    <span className="widget-topic-count">{t.count}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="sidebar-footnote">
+              Scholia · Open-source local &amp; cloud visual feed for Google Scholar alerts.
+            </div>
+          </aside>
+        </div>
       )}
 
-      {/* Mobile Bottom Dock */}
+      {/* Mobile Bottom Tab Bar */}
       {route !== 'flow' && (
         <nav className="mobile-dock" aria-label="Mobile navigation">
           {navItems.map((item) => (
@@ -1078,11 +1130,7 @@ export function App() {
 
       {/* Modals */}
       {DATA_MODE === 'firebase' && (
-        <AuthModal
-          open={authModalOpen}
-          onClose={() => setAuthModalOpen(false)}
-          onSuccess={showToast}
-        />
+        <AuthModal open={authModalOpen} onClose={() => setAuthModalOpen(false)} onSuccess={showToast} />
       )}
 
       <CommentsModal

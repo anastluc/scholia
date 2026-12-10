@@ -8,12 +8,12 @@ import {
   Database,
   FileText,
   FolderPlus,
+  Heart,
   LogOut,
-  MessageSquareText,
+  MessageCircle,
   Search,
   Share2,
   Terminal,
-  ThumbsUp,
 } from 'lucide-react';
 import {
   AppDataMode,
@@ -27,7 +27,7 @@ import {
 import { DeckSpread } from './DeckSpread';
 import { CoverArtwork } from './CoverArtwork';
 
-/* ==================== CATALOG VIEW (INDEX GRID) ==================== */
+/* ==================== DISCOVER VIEW (GRID) ==================== */
 interface ExploreViewProps {
   papers: Paper[];
   stats: CatalogStats | null;
@@ -44,34 +44,27 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
   const [queryText, setQueryText] = useState('');
   const [topicFilter, setTopicFilter] = useState('All');
   const [onlyPdf, setOnlyPdf] = useState(false);
-  const [onlyIllustrated, setOnlyIllustrated] = useState(false);
 
   const filtered = useMemo(() => {
     const q = queryText.trim().toLowerCase();
     return papers.filter((p) => {
       if (topicFilter !== 'All' && !p.topics.includes(topicFilter)) return false;
       if (onlyPdf && !(p.localPdfUrl || p.hasLocalPdf || p.hasStoragePdf || p.pdfUrl)) return false;
-      if (onlyIllustrated && !p.hasCustomCover) return false;
       if (!q) return true;
       const hay = `${p.title} ${p.authors} ${p.venue} ${p.arxivId} ${p.doi} ${p.primaryTopic} ${p.snippet}`.toLowerCase();
       return hay.includes(q);
     });
-  }, [papers, queryText, topicFilter, onlyPdf, onlyIllustrated]);
+  }, [papers, queryText, topicFilter, onlyPdf]);
 
   return (
-    <div className="catalog-container">
-      <div className="section-intro">
-        <div>
-          <span className="section-eyebrow">ARCHIVAL INDEX</span>
-          <h1 className="page-heading">Paper Catalog</h1>
-        </div>
-        <div className="catalog-count-badge">
-          {filtered.length.toLocaleString()} {filtered.length === 1 ? 'entry' : 'entries'} loaded
-        </div>
+    <div className="subpage-stream">
+      <div className="subpage-header">
+        <h1>Discover</h1>
+        <span className="subpage-badge">{filtered.length.toLocaleString()} papers</span>
       </div>
 
-      <div className="catalog-search-bar">
-        <Search size={18} color="var(--ink-muted)" />
+      <div className="discover-search">
+        <Search size={17} color="var(--ink-muted)" />
         <input
           type="text"
           placeholder="Search titles, authors, venues, DOIs, or arXiv IDs…"
@@ -84,46 +77,33 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
           }}
         />
         {queryText && (
-          <button
-            type="button"
-            className="text-clear-btn"
-            onClick={() => setQueryText('')}
-          >
+          <button type="button" className="search-clear" onClick={() => setQueryText('')}>
             Clear
           </button>
         )}
       </div>
 
-      <div className="topic-ribbon">
+      <div className="topic-chip-strip">
         <button
           type="button"
-          className={`topic-pill ${topicFilter === 'All' ? 'active' : ''}`}
+          className={`topic-chip ${topicFilter === 'All' ? 'active' : ''}`}
           onClick={() => setTopicFilter('All')}
         >
-          All fields
+          All
         </button>
         <button
           type="button"
-          className={`topic-pill ${onlyPdf ? 'active' : ''}`}
+          className={`topic-chip ${onlyPdf ? 'active' : ''}`}
           onClick={() => setOnlyPdf((v) => !v)}
         >
           <FileText size={12} />
-          PDF available
+          PDF ready
         </button>
-        {(stats?.customCoverCount ?? 0) > 0 && (
-          <button
-            type="button"
-            className={`topic-pill ${onlyIllustrated ? 'active' : ''}`}
-            onClick={() => setOnlyIllustrated((v) => !v)}
-          >
-            Illustrated editions
-          </button>
-        )}
         {(stats?.topics || []).map((t) => (
           <button
             key={t.name}
             type="button"
-            className={`topic-pill ${topicFilter === t.name ? 'active' : ''}`}
+            className={`topic-chip ${topicFilter === t.name ? 'active' : ''}`}
             onClick={() => setTopicFilter(t.name)}
           >
             <span className="topic-dot" style={{ background: t.dot }} />
@@ -132,8 +112,8 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
         ))}
       </div>
 
-      <div className="catalog-grid">
-        {filtered.slice(0, 72).map((paper) => {
+      <div className="discover-grid">
+        {filtered.slice(0, 60).map((paper) => {
           const cover = paper.slides[0];
           const hook = cover?.type === 'cover' ? cover.hook : paper.title;
           const pattern = cover?.type === 'cover' ? cover.pattern : 'orbital';
@@ -141,7 +121,7 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
             <button
               key={paper.docId}
               type="button"
-              className="catalog-card"
+              className="discover-tile"
               style={
                 {
                   '--deep': paper.palette.deep,
@@ -159,17 +139,10 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
                 palette={paper.palette}
                 paperId={paper.paperId}
               />
-              <div className="catalog-card-top">
-                <span className="catalog-folio-num">#{paper.paperId}</span>
-                <span className="catalog-slide-badge">{paper.slideCount} cards</span>
-              </div>
-              <div className="catalog-card-text">
-                <div className="catalog-card-topic">{paper.primaryTopic}</div>
-                <p className="catalog-card-hook">{hook}</p>
-                <div className="catalog-card-author">
-                  {paper.shortAuthor}
-                  {paper.publicationYear ? ` · ${paper.publicationYear}` : ''}
-                </div>
+              <span className="tile-badge">{paper.slideCount} slides</span>
+              <div className="tile-text">
+                <p className="tile-hook">{hook}</p>
+                <div className="tile-author">{paper.shortAuthor}</div>
               </div>
             </button>
           );
@@ -179,7 +152,7 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
   );
 };
 
-/* ==================== FOCUS VIEW (DISTRACTION-FREE DECK READER) ==================== */
+/* ==================== REELS / FLOW FULL-SCREEN READER ==================== */
 interface FlowViewProps {
   papers: Paper[];
   dataMode: AppDataMode;
@@ -218,8 +191,8 @@ export const FlowView: React.FC<FlowViewProps> = ({
 
   if (!papers.length) {
     return (
-      <div className="focus-stage">
-        <p>Loading focus briefings…</p>
+      <div className="reels-stage">
+        <p>Loading paper reels…</p>
       </div>
     );
   }
@@ -233,37 +206,24 @@ export const FlowView: React.FC<FlowViewProps> = ({
   };
 
   return (
-    <main className="focus-stage">
-      <div className="focus-header">
-        <div className="focus-header-left">
-          <button type="button" className="secondary-btn" onClick={onBack}>
-            <ChevronLeft size={16} />
-            Exit Focus
+    <main className="reels-stage">
+      <div className="reels-topbar">
+        <div className="reels-topbar-left">
+          <button type="button" className="reels-icon-btn" onClick={onBack} aria-label="Back to Feed">
+            <ChevronLeft size={19} />
           </button>
-          <div className="focus-paper-tag">
-            <span className="folio-code">NO. {String(paper.paperId).padStart(4, '0')}</span>
-            <span className="focus-author">{paper.shortAuthor}</span>
-            <span className="focus-topic">· {paper.primaryTopic}</span>
+          <div>
+            <div className="reels-author">{paper.shortAuthor}</div>
+            <div className="reels-topic">{paper.primaryTopic}</div>
           </div>
         </div>
-
-        <div className="focus-header-right">
-          <span className="focus-counter">
-            {idx + 1} / {papers.length}
-          </span>
-          <div className="focus-stepper">
-            <button type="button" className="icon-btn" onClick={() => stepPaper(-1)} aria-label="Previous paper">
-              <ChevronUp size={18} />
-            </button>
-            <button type="button" className="icon-btn" onClick={() => stepPaper(1)} aria-label="Next paper">
-              <ChevronDown size={18} />
-            </button>
-          </div>
-        </div>
+        <span className="reels-counter">
+          {idx + 1} / {papers.length}
+        </span>
       </div>
 
-      <div className="focus-body">
-        <div className="focus-deck-wrap" key={paper.docId}>
+      <div className="reels-center-row">
+        <div className="reels-deck-box" key={paper.docId}>
           <DeckSpread
             paper={paper}
             dataMode={dataMode}
@@ -285,57 +245,69 @@ export const FlowView: React.FC<FlowViewProps> = ({
           />
         </div>
 
-        <aside className="focus-sidebar">
-          <div className="focus-sidebar-venue">
-            {paper.venue || (paper.arxivId ? `arXiv:${paper.arxivId}` : 'Recommended Paper')}
-          </div>
-          <h2 className="focus-sidebar-title">{paper.title}</h2>
-          <div className="focus-sidebar-authors">{paper.authors}</div>
-          <p className="focus-sidebar-caption">{paper.caption}</p>
+        <div className="reels-rail">
+          <button type="button" className="reels-icon-btn" onClick={() => stepPaper(-1)} aria-label="Previous paper">
+            <ChevronUp size={20} />
+          </button>
 
-          <div className="focus-actions-grid">
-            {bestPdfHref && (
-              <a href={bestPdfHref} target="_blank" rel="noreferrer" className="workbench-btn primary">
-                <FileText size={15} />
-                Read PDF
-              </a>
-            )}
+          <div className="reels-rail-item">
             <button
               type="button"
-              className={`util-pill ${likedIds.has(paper.docId) ? 'endorsed' : ''}`}
+              className={`reels-icon-btn ${likedIds.has(paper.docId) ? 'liked' : ''}`}
               onClick={() => onToggleLike(paper)}
+              aria-label="Like"
             >
-              <ThumbsUp size={15} fill={likedIds.has(paper.docId) ? 'currentColor' : 'none'} />
-              {paper.likeCount > 0 ? paper.likeCount : 'Endorse'}
+              <Heart size={20} fill={likedIds.has(paper.docId) ? 'currentColor' : 'none'} />
             </button>
-            <button
-              type="button"
-              className={`util-pill ${savedIds.has(paper.docId) ? 'saved' : ''}`}
-              onClick={() => onToggleSave(paper)}
-            >
-              <Bookmark size={15} fill={savedIds.has(paper.docId) ? 'currentColor' : 'none'} />
-              {savedIds.has(paper.docId) ? 'Saved' : 'Save'}
-            </button>
-            <button
-              type="button"
-              className="util-pill"
-              onClick={() => onOpenComments(paper, slideIdx)}
-            >
-              <MessageSquareText size={15} />
-              Notes ({paper.commentCount})
-            </button>
-            <button type="button" className="util-pill" onClick={() => onShare(paper)}>
-              <Share2 size={14} />
-              Share
-            </button>
+            <span>{paper.likeCount}</span>
           </div>
-        </aside>
+
+          <div className="reels-rail-item">
+            <button
+              type="button"
+              className="reels-icon-btn"
+              onClick={() => onOpenComments(paper, slideIdx)}
+              aria-label="Notes"
+            >
+              <MessageCircle size={20} />
+            </button>
+            <span>{paper.commentCount}</span>
+          </div>
+
+          <button
+            type="button"
+            className={`reels-icon-btn ${savedIds.has(paper.docId) ? 'saved' : ''}`}
+            onClick={() => onToggleSave(paper)}
+            aria-label="Bookmark"
+          >
+            <Bookmark size={20} fill={savedIds.has(paper.docId) ? 'currentColor' : 'none'} />
+          </button>
+
+          {bestPdfHref && (
+            <a href={bestPdfHref} target="_blank" rel="noreferrer" className="reels-icon-btn" aria-label="Open PDF">
+              <FileText size={19} />
+            </a>
+          )}
+
+          <button type="button" className="reels-icon-btn" onClick={() => onShare(paper)} aria-label="Share">
+            <Share2 size={18} />
+          </button>
+
+          <button type="button" className="reels-icon-btn" onClick={() => stepPaper(1)} aria-label="Next paper">
+            <ChevronDown size={20} />
+          </button>
+        </div>
+      </div>
+
+      <div className="reels-caption">
+        <h3>{paper.title}</h3>
+        <p>{paper.caption}</p>
       </div>
     </main>
   );
 };
 
-/* ==================== READING ROOM (LIBRARY) ==================== */
+/* ==================== BOOKMARKS / LIBRARY VIEW ==================== */
 interface LibraryViewProps {
   papersById: Map<string, Paper>;
   dataMode: AppDataMode;
@@ -375,13 +347,13 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   const activeCollection = collections.find((c) => c.id === activeCollectionId) || null;
   const canPersist = dataMode === 'local' || Boolean(user);
 
-  const renderPaperRows = (list: Paper[], emptyMsg: string) =>
+  const renderGrid = (list: Paper[], emptyMsg: string) =>
     list.length === 0 ? (
-      <div className="panel-card" style={{ textAlign: 'center', color: 'var(--ink-muted)' }}>
-        {emptyMsg}
+      <div className="empty-card">
+        <p>{emptyMsg}</p>
       </div>
     ) : (
-      <div className="catalog-grid">
+      <div className="discover-grid">
         {list.map((paper) => {
           const cover = paper.slides[0];
           const hook = cover?.type === 'cover' ? cover.hook : paper.title;
@@ -390,7 +362,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
             <button
               key={paper.docId}
               type="button"
-              className="catalog-card"
+              className="discover-tile"
               style={
                 {
                   '--deep': paper.palette.deep,
@@ -408,14 +380,10 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                 palette={paper.palette}
                 paperId={paper.paperId}
               />
-              <div className="catalog-card-top">
-                <span className="catalog-folio-num">#{paper.paperId}</span>
-                <span className="catalog-slide-badge">{paper.slideCount} cards</span>
-              </div>
-              <div className="catalog-card-text">
-                <div className="catalog-card-topic">{paper.primaryTopic}</div>
-                <p className="catalog-card-hook">{hook}</p>
-                <div className="catalog-card-author">{paper.shortAuthor}</div>
+              <span className="tile-badge">{paper.slideCount} slides</span>
+              <div className="tile-text">
+                <p className="tile-hook">{hook}</p>
+                <div className="tile-author">{paper.shortAuthor}</div>
               </div>
             </button>
           );
@@ -424,26 +392,18 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
     );
 
   return (
-    <div className="catalog-container">
-      <div className="section-intro">
-        <div>
-          <span className="section-eyebrow">PERSONAL SHELF</span>
-          <h1 className="page-heading">Reading Room</h1>
-        </div>
-        <span className="catalog-count-badge">
-          {dataMode === 'local' ? 'Saved in local SQLite' : 'Cloud synced'}
-        </span>
+    <div className="subpage-stream">
+      <div className="subpage-header">
+        <h1>Bookmarks</h1>
+        <span className="subpage-badge">{dataMode === 'local' ? 'Local SQLite' : 'Cloud sync'}</span>
       </div>
 
       {dataMode === 'firebase' && !user && (
-        <div
-          className="panel-card"
-          style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}
-        >
+        <div className="panel-card" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
           <div>
-            <h3>Sign in to sync your Reading Room</h3>
+            <h3>Sign in to sync Bookmarks</h3>
             <p className="hint" style={{ marginBottom: 0 }}>
-              Saved papers, reading folders, endorsements, and reading history sync across devices via Cloud Firestore.
+              Save papers, collections, likes, and history across devices.
             </p>
           </div>
           <button type="button" className="primary-btn" onClick={onOpenAuth}>
@@ -452,25 +412,27 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
         </div>
       )}
 
-      <div className="subtabs-bar">
-        {([
-          ['saved', `Saved (${savedIds.size})`],
-          ['collections', `Folders (${collections.length})`],
-          ['liked', `Endorsed (${likedIds.size})`],
-          ['recent', `Reading log (${readIds.length})`],
-        ] as const).map(([key, label]) => (
-          <button
-            key={key}
-            type="button"
-            className={`subtab-btn ${tab === key ? 'active' : ''}`}
-            onClick={() => {
-              setTab(key);
-              setActiveCollectionId(null);
-            }}
-          >
-            {label}
-          </button>
-        ))}
+      <div className="feed-header-bar" style={{ position: 'static', marginBottom: 16 }}>
+        <div className="feed-tab-pills">
+          {([
+            ['saved', `Saved (${savedIds.size})`],
+            ['collections', `Collections (${collections.length})`],
+            ['liked', `Liked (${likedIds.size})`],
+            ['recent', `History (${readIds.length})`],
+          ] as const).map(([key, label]) => (
+            <button
+              key={key}
+              type="button"
+              className={`feed-tab-pill ${tab === key ? 'active' : ''}`}
+              onClick={() => {
+                setTab(key);
+                setActiveCollectionId(null);
+              }}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
       </div>
 
       {tab === 'collections' && !activeCollection && (
@@ -481,7 +443,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
             onClick={() => (canPersist ? setCreating(true) : onOpenAuth())}
           >
             <FolderPlus size={22} />
-            <span style={{ fontWeight: 600 }}>New reading folder</span>
+            <span style={{ fontWeight: 600 }}>New collection</span>
           </button>
 
           {collections.map((col) => (
@@ -491,9 +453,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
               className="collection-card"
               onClick={() => setActiveCollectionId(col.id)}
             >
-              <strong style={{ fontFamily: 'var(--font-serif)', fontSize: 20, fontWeight: 600 }}>
-                {col.name}
-              </strong>
+              <strong style={{ fontFamily: 'var(--font-display)', fontSize: 18 }}>{col.name}</strong>
               <span style={{ fontSize: 12.5, color: 'var(--ink-muted)' }}>
                 {col.paperIds.length} {col.paperIds.length === 1 ? 'paper' : 'papers'}
               </span>
@@ -518,7 +478,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
           <input
             type="text"
             className="form-input"
-            placeholder="Folder name (e.g. Literature Survey, To Cite)"
+            placeholder="Collection name…"
             value={colName}
             onChange={(e) => setColName(e.target.value)}
             autoFocus
@@ -542,29 +502,21 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
             onClick={() => setActiveCollectionId(null)}
           >
             <ChevronLeft size={15} />
-            All folders
+            All collections
           </button>
-          <h2 style={{ fontFamily: 'var(--font-serif)', fontWeight: 600, margin: '0 0 14px' }}>
-            {activeCollection.name}
-          </h2>
-          {renderPaperRows(
-            resolveList(activeCollection.paperIds),
-            'No papers in this folder yet. Click Folder on any paper spread to organize it here.',
-          )}
+          <h2 style={{ fontFamily: 'var(--font-display)', margin: '0 0 12px' }}>{activeCollection.name}</h2>
+          {renderGrid(resolveList(activeCollection.paperIds), 'No papers in this collection yet.')}
         </div>
       )}
 
-      {tab === 'saved' &&
-        renderPaperRows(savedPapers, 'Bookmark any paper in Briefings to add it to your reading shelf.')}
-      {tab === 'liked' &&
-        renderPaperRows(likedPapers, 'Endorse papers you want to remember and revisit quickly.')}
-      {tab === 'recent' &&
-        renderPaperRows(recentPapers, 'Step through a paper’s briefing cards to build your reading log.')}
+      {tab === 'saved' && renderGrid(savedPapers, 'Bookmark any paper in your feed to save it here.')}
+      {tab === 'liked' && renderGrid(likedPapers, 'Like papers in your feed to revisit them here.')}
+      {tab === 'recent' && renderGrid(recentPapers, 'Swipe through a paper’s slides to track your reading history.')}
     </div>
   );
 };
 
-/* ==================== PIPELINE & PREFERENCES VIEW ==================== */
+/* ==================== PIPELINE & SETTINGS VIEW ==================== */
 interface SettingsViewProps {
   user: User | null;
   dataMode: AppDataMode;
@@ -610,72 +562,44 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   };
 
   return (
-    <div className="prefs-container">
-      <div className="section-intro">
-        <div>
-          <span className="section-eyebrow">WORKSPACE &amp; PIPELINE</span>
-          <h1 className="page-heading">Pipeline &amp; Preferences</h1>
-        </div>
+    <div className="subpage-stream">
+      <div className="subpage-header">
+        <h1>Pipeline &amp; Settings</h1>
       </div>
 
-      {/* Data Source & Pipeline Status Card */}
-      <div className="panel-card pipeline-hero-card">
-        <div className="pipeline-status-row">
+      {/* Pipeline Status Card */}
+      <div className="panel-card">
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, marginBottom: 14 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <Database size={20} color="var(--brand)" />
+            <Database size={19} color="var(--brand)" />
             <div>
-              <h3 style={{ margin: 0 }}>
-                {dataMode === 'local' ? 'Local SQLite Archive Active' : 'Cloud Archive (Firebase) Active'}
-              </h3>
-              <p className="hint" style={{ margin: '3px 0 0' }}>
+              <h3 style={{ margin: 0 }}>{dataMode === 'local' ? 'Local SQLite Database' : 'Cloud Firebase Archive'}</h3>
+              <p className="hint" style={{ margin: '2px 0 0' }}>
                 {stats
-                  ? `${stats.totalPapers.toLocaleString()} papers · ${stats.totalEmails.toLocaleString()} Scholar alerts (${stats.dateMin || '—'} to ${stats.dateMax || '—'}) · ${(stats.storagePdfCount ?? stats.localPdfCount ?? 0).toLocaleString()} PDFs archived`
-                  : 'Connected to Scholia paper catalog.'}
+                  ? `${stats.totalPapers.toLocaleString()} papers · ${stats.totalEmails.toLocaleString()} alerts · ${(stats.storagePdfCount ?? stats.localPdfCount ?? 0).toLocaleString()} PDFs`
+                  : 'Connected'}
               </p>
             </div>
           </div>
-          <span className="mode-badge">{dataMode === 'local' ? 'LOCAL DB' : 'CLOUD'}</span>
-        </div>
-
-        <div className="pipeline-steps-strip">
-          <div className="pipeline-step-box">
-            <span className="pipeline-step-num">01</span>
-            <div>
-              <strong>Fetch Alerts</strong>
-              <span>Any agent with Gmail connector pulls Scholar emails</span>
-            </div>
-          </div>
-          <div className="pipeline-step-box">
-            <span className="pipeline-step-num">02</span>
-            <div>
-              <strong>Harvest Open PDFs</strong>
-              <span>arXiv, direct PDF links, OpenAlex &amp; Unpaywall</span>
-            </div>
-          </div>
-          <div className="pipeline-step-box">
-            <span className="pipeline-step-num">03</span>
-            <div>
-              <strong>Browse Locally</strong>
-              <span>Visual 5-card briefings backed by local SQLite</span>
-            </div>
-          </div>
+          <span className="status-chip">
+            <span className="status-dot" />
+            {dataMode === 'local' ? 'LOCAL' : 'CLOUD'}
+          </span>
         </div>
 
         <div className="cli-snippet">
           <Terminal size={14} />
-          <code>
-            uv run scholia fetch &amp;&amp; uv run scholia harvest --limit 30 &amp;&amp; uv run scholia serve --open
-          </code>
+          <code>uv run scholia fetch &amp;&amp; uv run scholia harvest --limit 30 &amp;&amp; uv run scholia serve --open</code>
         </div>
       </div>
 
-      {/* Account / Reader Identity */}
+      {/* Account */}
       <div className="panel-card">
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
           <div>
             <h3>
               {dataMode === 'local'
-                ? 'Local Reader Workspace'
+                ? 'Local Session'
                 : user
                   ? user.isAnonymous
                     ? 'Guest session'
@@ -683,7 +607,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   : 'Not signed in'}
             </h3>
             <p className="hint" style={{ marginBottom: 0 }}>
-              {readCount} read · {likedCount} endorsed · {savedCount} saved
+              {readCount} read · {likedCount} liked · {savedCount} saved
             </p>
           </div>
           {dataMode === 'firebase' &&
@@ -694,14 +618,14 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               </button>
             ) : (
               <button type="button" className="primary-btn" onClick={onOpenAuth}>
-                Sign in with Google / Email
+                Sign in
               </button>
             ))}
         </div>
 
-        <div style={{ marginTop: 16, paddingTop: 16, borderTop: '1px solid var(--rule)' }}>
+        <div style={{ marginTop: 14, paddingTop: 14, borderTop: '1px solid var(--border)' }}>
           <label style={{ display: 'block', fontSize: 12.5, fontWeight: 600, marginBottom: 6 }}>
-            Annotation handle
+            Notes handle
           </label>
           <div style={{ display: 'flex', gap: 8 }}>
             <input
@@ -722,12 +646,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         </div>
       </div>
 
-      {/* 3-State Topic Curation */}
+      {/* Topic Curation */}
       <div className="panel-card">
-        <h3>Discipline curation</h3>
-        <p className="hint">
-          Click once to boost a field in Briefings, twice to mute it, and a third time to reset.
-        </p>
+        <h3>Feed topics</h3>
+        <p className="hint">Tap once to boost in For you, twice to mute, third time to reset.</p>
         <div className="topic-cloud">
           {(stats?.topics || []).map((t) => {
             const followed = profile.followedTopics.includes(t.name);
@@ -736,36 +658,37 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               <button
                 key={t.name}
                 type="button"
-                className={`topic-pill ${followed ? 'active' : ''} ${muted ? 'muted' : ''}`}
+                className={`topic-chip ${followed ? 'active' : ''} ${muted ? 'muted' : ''}`}
                 onClick={() => cycleTopicPref(t.name)}
               >
                 <span className="topic-dot" style={{ background: t.dot }} />
                 {t.name}
-                {followed ? ' +' : muted ? ' −' : ''}
+                {followed ? ' ✓' : muted ? ' ✕' : ''}
               </button>
             );
           })}
         </div>
       </div>
 
-      {/* Layout & Defaults */}
+      {/* Feed Preferences */}
       <div className="panel-card">
-        <h3>Reading defaults</h3>
-        <p className="hint">Choose your preferred briefing layout and opening order.</p>
+        <h3>Appearance &amp; feed defaults</h3>
+        <p className="hint">Switch between crisp Light, Dark, or system theme.</p>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-            <span style={{ fontSize: 14 }}>Briefing layout</span>
+            <span style={{ fontSize: 14 }}>Theme</span>
             <div className="segmented-control">
               {([
-                ['spread', 'Editorial Spread'],
-                ['compact', 'Compact Deck'],
+                ['system', 'System'],
+                ['light', 'Light'],
+                ['dark', 'Dark'],
               ] as const).map(([val, label]) => (
                 <button
                   key={val}
                   type="button"
-                  className={(profile.cardLayout || 'spread') === val ? 'active' : ''}
-                  onClick={() => onUpdateProfile({ cardLayout: val })}
+                  className={profile.theme === val ? 'active' : ''}
+                  onClick={() => onUpdateProfile({ theme: val })}
                 >
                   {label}
                 </button>
@@ -774,11 +697,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           </div>
 
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-            <span style={{ fontSize: 14 }}>Default stream</span>
+            <span style={{ fontSize: 14 }}>Default tab</span>
             <div className="segmented-control">
               {([
-                ['for-you', 'Curated'],
-                ['trending', 'Recurring'],
+                ['for-you', 'For you'],
+                ['trending', 'Top surfaced'],
                 ['fresh', 'Latest'],
               ] as [FeedTab, string][]).map(([val, label]) => (
                 <button
@@ -799,7 +722,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               {([
                 ['default', 'Default'],
                 ['newest', 'Newest'],
-                ['recommended', 'Most surfaced'],
+                ['recommended', 'Most rec’d'],
                 ['with-pdf', 'PDF ready'],
               ] as [SortOrder, string][]).map(([val, label]) => (
                 <button
@@ -823,28 +746,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               style={{ width: 18, height: 18, accentColor: 'var(--brand)' }}
             />
           </label>
-        </div>
-      </div>
-
-      {/* Appearance */}
-      <div className="panel-card">
-        <h3>Paper &amp; ink theme</h3>
-        <p className="hint">Switch between warm Archival Parchment (light), Midnight Study (dark), or system preference.</p>
-        <div className="segmented-control">
-          {([
-            ['system', 'Match system'],
-            ['light', 'Parchment'],
-            ['dark', 'Midnight Study'],
-          ] as const).map(([val, label]) => (
-            <button
-              key={val}
-              type="button"
-              className={profile.theme === val ? 'active' : ''}
-              onClick={() => onUpdateProfile({ theme: val })}
-            >
-              {label}
-            </button>
-          ))}
         </div>
       </div>
     </div>
