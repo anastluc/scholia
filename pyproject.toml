@@ -1,0 +1,20 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "scholia"
+version = "0.2.0"
+description = "Generic cross-agent pipeline and local visual paper briefing viewer for Google Scholar Recommended Articles."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+dependencies = [
+    "pymupdf>=1.24.0",
+]
+
+[project.scripts]
+scholia = "scholia.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["scholia"]

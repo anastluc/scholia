@@ -1,0 +1,63 @@
+# Secrets & credentials (NEVER commit)
+serviceAccountKey.json
+*serviceAccount*.json
+.env
+.env.*
+!.env.example
+web/.env.local
+web/.env.*.local
+
+# Local user data, databases, harvested PDFs & raw email archives
+data/
+pdfs/
+raw_emails/
+AnnaDeLiddo_RelatedResearch/
+notebooklm_export/
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+*.mbox
+*.eml
+
+# Legacy personal exports & large generated artifacts
+instascholar_seed.json
+papers.csv
+papers.json
+recommendations.csv
+recommendations.json
+dashboard.html
+web/public/covers/
+web/public/seed_preview.json
+
+# Legacy personal scripts (kept locally for backwards compatibility, excluded from generic repo)
+build_database.py
+build_instascholar_data.py
+create_notebooklm.py
+download_pdfs.py
+generate_dashboard.py
+scholar_db.py
+seed_firebase.py
+update_scholar.py
+update_weekly.bat
+
+# Legacy personal Firebase project config (kept locally for hosting deploy)
+.firebaserc
+firebase.json
+firestore.rules
+firestore.indexes.json
+storage.rules
+
+# Build & tool caches
+.firebase/
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+web/node_modules/
+web/dist/
+*.tsbuildinfo
+.DS_Store
+Thumbs.db
